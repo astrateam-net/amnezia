@@ -1,0 +1,8 @@
+# Read-only reference clones of the upstreams, kept locally to read their code
+.upstream/
+
+# Working copies the builds run in
+.build/
+
+# goreleaser output
+dist/

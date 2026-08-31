@@ -1,0 +1,35 @@
+min_version = "2026.6.1"
+
+[settings]
+lockfile = true
+jobs = 4
+
+[tools]
+go = "1.27.0"
+goreleaser = "2.17.1"
+actionlint = "1.7.12"
+shellcheck = "0.11.0"
+
+[tasks.build]
+description = "Build an app from its recipe into dist/, e.g. mise run build amneziawg-go"
+run = "./scripts/build.sh"
+
+[tasks.release]
+description = "Build and publish a release (needs GITHUB_TOKEN)"
+run = "./scripts/build.sh {{arg(name='app')}} {{arg(name='ref', default='')}} --publish"
+
+[tasks.latest]
+description = "Newest upstream release tag, e.g. mise run latest amneziawg-go"
+run = "./scripts/latest-ref.sh"
+
+[tasks.plan]
+description = "What CI would build right now, e.g. mise run plan check"
+run = "./scripts/plan.sh"
+
+[tasks.upstream]
+description = "Refresh the read-only reference clones in .upstream/"
+run = "./scripts/upstream.sh"
+
+[tasks.lint]
+description = "Lint the workflows and scripts"
+run = ["actionlint", "shellcheck scripts/*.sh"]

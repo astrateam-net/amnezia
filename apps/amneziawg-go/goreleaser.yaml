@@ -1,0 +1,54 @@
+---
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+#
+# Runs from the upstream working copy (.build/amneziawg-go), where the git
+# remote points at amnezia-vpn, so the release target is set explicitly.
+version: 2
+
+project_name: amneziawg-go
+
+builds:
+  - id: amneziawg-go
+    main: .
+    binary: amneziawg-go
+    env:
+      - CGO_ENABLED=0
+    goos: ["linux"]
+    goarch: ["amd64"]
+    flags: ["-trimpath"]
+    ldflags: ["-s -w"]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: targz
+    ids: ["amneziawg-go"]
+    formats: ["tar.gz"]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files: ["LICENSE", "README.md"]
+  - id: raw
+    ids: ["amneziawg-go"]
+    formats: ["binary"]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  disable: true
+
+release:
+  github:
+    owner: astrateam-net
+    name: amnezia
+  name_template: "amneziawg-go {{ .Tag }}"
+  footer: |
+    ---
+
+    Built from
+    [amnezia-vpn/amneziawg-go@{{ .Tag }}](https://github.com/amnezia-vpn/amneziawg-go/tree/{{ .Tag }}),
+    sources unmodified. Upstream ships no binary releases, only a Docker image —
+    this repository just builds and publishes them.
+
+    The daemon needs `awg` / `awg-quick` from
+    [amneziawg-tools](https://github.com/amnezia-vpn/amneziawg-tools/releases)
+    and `WG_QUICK_USERSPACE_IMPLEMENTATION=amneziawg-go`.

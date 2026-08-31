@@ -1,0 +1,87 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Release
+
+on:
+  # Every morning: has upstream tagged something we have not built yet?
+  schedule:
+    - cron: "17 5 * * *"
+  # Recipe changed: dry-run the build, publish nothing.
+  push:
+    branches: ["main"]
+    paths: ["apps/**", "scripts/**", ".github/workflows/**", "mise.*"]
+  workflow_dispatch:
+    inputs:
+      app:
+        type: string
+        description: Application Name (empty - all)
+        required: false
+      ref:
+        type: string
+        description: Upstream tag/branch (empty - newest release tag)
+        required: false
+      release:
+        type: boolean
+        description: Release
+        required: false
+        default: false
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Plan Builds
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'schedule' && 'check' || (inputs.release && 'release' || 'build') }}
+          APP: ${{ inputs.app }}
+          REF: ${{ inputs.ref }}
+        run: |
+          matrix="$(./scripts/plan.sh "$MODE" "$APP" "$REF")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Plan ($MODE)"
+            echo
+            echo '```json'
+            echo "$matrix"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: ${{ matrix.app }} ${{ matrix.ref }}
+    needs: ["plan"]
+    if: ${{ needs.plan.outputs.matrix != '[]' }}
+    uses: ./.github/workflows/app-builder.yaml
+    permissions:
+      contents: write
+    secrets: inherit
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      fail-fast: false
+      max-parallel: 4
+    with:
+      app: ${{ matrix.app }}
+      ref: ${{ matrix.ref }}
+      release: ${{ matrix.release }}
+
+  status:
+    name: Build Success
+    needs: ["build"]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Any jobs failed?
+        if: ${{ contains(needs.*.result, 'failure') }}
+        run: exit 1
+
+      - name: All jobs passed or skipped?
+        if: ${{ !(contains(needs.*.result, 'failure')) }}
+        run: echo "All jobs passed or skipped" && echo "${{ toJSON(needs.*.result) }}"
